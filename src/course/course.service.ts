@@ -1,8 +1,6 @@
 import {
   Injectable,
   NotFoundException,
-  BadRequestException,
-  InternalServerErrorException,
 } from '@nestjs/common';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
@@ -12,128 +10,57 @@ import { Model } from 'mongoose';
 
 @Injectable()
 export class CourseService {
-  constructor(@InjectModel(Course.name) private courseModel: Model<Course>) {}
+  constructor(
+    @InjectModel(Course.name)
+    private readonly courseModel: Model<Course>,
+  ) { }
 
-  async create(createCourseDto: CreateCourseDto) {
-    try {
-      if (
-        !createCourseDto.name ||
-        !createCourseDto.description ||
-        !createCourseDto.level ||
-        createCourseDto.price === undefined
-      ) {
-        throw new BadRequestException('All course fields are required');
-      }
-
-      if (createCourseDto.price < 0) {
-        throw new BadRequestException('Price cannot be negative');
-      }
-
-      const course = await this.courseModel.create({
-        name: createCourseDto.name,
-        description: createCourseDto.description,
-        level: createCourseDto.level,
-        price: createCourseDto.price,
-      });
-      return course;
-    } catch (error) {
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-      throw new InternalServerErrorException('Failed to create course');
-    }
+  // Create Course
+  async create(dto: CreateCourseDto) {
+    return this.courseModel.create(dto);
   }
 
-  async findAll() {
-    try {
-      const courses = await this.courseModel.find();
-      return courses;
-    } catch (error) {
-      throw new InternalServerErrorException(
-        'Failed to retrieve courses',
-        error,
-      );
-    }
+  // Get All Courses (with optional pagination)
+  async findAll(page = 1, limit = 10) {
+    return this.courseModel
+      .find()
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean();
   }
 
+  // Get Single Course
   async findOne(id: string) {
-    try {
-      if (!id) {
-        throw new BadRequestException('Course ID is required');
-      }
+    const course = await this.courseModel.findById(id).lean();
 
-      const course = await this.courseModel.findOne({ _id: id });
-
-      if (!course) {
-        throw new NotFoundException('Course not found');
-      }
-
-      return course;
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
-        throw error;
-      }
-      throw new InternalServerErrorException('Failed to retrieve course');
+    if (!course) {
+      throw new NotFoundException('Course not found');
     }
+
+    return course;
   }
 
-  async update(id: string, updateCourseDto: UpdateCourseDto) {
-    try {
-      if (!id) {
-        throw new BadRequestException('Course ID is required');
-      }
+  // Update Course
+  async update(id: string, dto: UpdateCourseDto) {
+    const course = await this.courseModel.findByIdAndUpdate(id, dto, {
+      new: true,
+    });
 
-      if (updateCourseDto.price !== undefined && updateCourseDto.price < 0) {
-        throw new BadRequestException('Price cannot be negative');
-      }
-
-      const course = await this.courseModel.findByIdAndUpdate(
-        id,
-        updateCourseDto,
-        {
-          new: true,
-      });
-
-      if (!course) {
-        throw new NotFoundException('Course not found');
-      }
-
-      return course;
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
-        throw error;
-      }
-      throw new InternalServerErrorException('Failed to update course');
+    if (!course) {
+      throw new NotFoundException('Course not found');
     }
+
+    return course;
   }
 
+  // Delete Course
   async remove(id: string) {
-    try {
-      if (!id) {
-        throw new BadRequestException('Course ID is required');
-      }
+    const course = await this.courseModel.findByIdAndDelete(id);
 
-      const course = await this.courseModel.findByIdAndDelete({ _id: id });
-
-      if (!course) {
-        throw new NotFoundException('Course not found');
-      }
-
-      return course;
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
-        throw error;
-      }
-      throw new InternalServerErrorException('Failed to delete course');
+    if (!course) {
+      throw new NotFoundException('Course not found');
     }
+
+    return course;
   }
 }
